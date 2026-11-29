@@ -2,6 +2,9 @@
 
 ## 0.2.7
 
+- Defer persistence until the first durable read settles, preserving saved
+  settings and pending local choices on fresh browser origins.
+
 - Precompose TUI translucent backgrounds into opaque colors so terminal renderers
   cannot discard alpha and turn diff rows into bright blocks (#4).
 - Preserve red/green diff word foregrounds and reject alpha in generated TUI files.

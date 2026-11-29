@@ -73,6 +73,7 @@ class ThemeRuntime {
 
 function boot(saved = null, builtin = 'system', durableState = Promise.resolve({})) {
   const storage = new Map(saved ? [[storageKey, saved]] : [])
+  const writes = []
   const timers = new Map()
   const listeners = new Map()
   const disposers = []
@@ -99,7 +100,10 @@ function boot(saved = null, builtin = 'system', durableState = Promise.resolve({
       createElement: makeElement, querySelectorAll: () => [], querySelector: () => null,
     },
     MutationObserver: class { observe() {} disconnect() {} },
-    fetch: async (_url, options) => ({ ok: true, json: async () => options ? {} : await durableState }),
+    fetch: async (_url, options) => {
+      if (options) writes.push(JSON.parse(options.body))
+      return { ok: true, json: async () => options ? {} : await durableState }
+    },
     setTimeout: (callback, delay) => { const id = ++nextTimer; timers.set(id, { callback, delay }); return id },
     clearTimeout: (id) => timers.delete(id),
   }
@@ -144,7 +148,13 @@ function boot(saved = null, builtin = 'system', durableState = Promise.resolve({
     assert.fail('theme restoration did not settle')
   }
   return {
-    plugin, ctx, storage, row, settle, originalSetTheme,
+    plugin, ctx, storage, row, settle, originalSetTheme, writes,
+    flush() {
+      for (const [id, task] of [...timers].filter(([, task]) => task.delay === 300)) {
+        timers.delete(id)
+        task.callback()
+      }
+    },
     reload(preference) { hostState.preference = preference; ctx.theme.adopt(); settle() },
     dispose() { for (const dispose of disposers.reverse()) dispose() },
   }
@@ -267,4 +277,48 @@ test('teardown restores the original theme setter', () => {
   const app = boot()
   app.dispose()
   assert.equal(app.ctx.theme.setTheme, app.originalSetTheme)
+})
+
+for (const picked of [false, true]) {
+  test(`pending durable reads preserve server state (local pick: ${picked})`, async () => {
+    let resolveState
+    const durableState = new Promise((resolve) => { resolveState = resolve })
+    const app = boot(null, 'system', durableState)
+    app.ctx.emit('theme/change', app.ctx.theme.getTheme())
+    if (picked) app.row.props.setSkin('catppuccin-frappe')
+    app.flush()
+    assert.equal(app.writes.length, 0, 'must not overwrite unread durable state')
+    resolveState({ skin: 'catppuccin-mocha', glass: { enabled: true, mode: 'compat' } })
+    await new Promise((resolve) => setImmediate(resolve))
+    app.settle()
+    app.flush()
+    assert.equal(app.row.props.getSkin(), picked ? 'catppuccin-frappe' : 'catppuccin-mocha')
+    assert.equal(app.writes.at(-1).skin, picked ? 'catppuccin-frappe' : 'catppuccin-mocha')
+    assert.equal(app.writes.at(-1).glass.enabled, true)
+    assert.equal(app.writes.at(-1).glass.mode, 'compat')
+    app.dispose()
+  })
+}
+
+test('failed durable reads still allow later user choices to persist', async () => {
+  const app = boot(null, 'system', Promise.reject(new Error('offline')))
+  app.row.props.setSkin('catppuccin-frappe')
+  app.flush()
+  await new Promise((resolve) => setImmediate(resolve))
+  app.settle()
+  app.flush()
+  assert.equal(app.writes.at(-1).skin, 'catppuccin-frappe')
+  app.dispose()
+})
+
+test('disposal cancels deferred durable writes', async () => {
+  let resolveState
+  const app = boot(null, 'system', new Promise((resolve) => { resolveState = resolve }))
+  app.ctx.emit('theme/change', app.ctx.theme.getTheme())
+  app.flush()
+  app.dispose()
+  resolveState({})
+  await new Promise((resolve) => setImmediate(resolve))
+  app.flush()
+  assert.equal(app.writes.length, 0)
 })
