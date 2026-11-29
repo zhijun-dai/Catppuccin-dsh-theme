@@ -29,6 +29,7 @@ const RealThemeRuntime = realThemePath && loadBundle(readFileSync(realThemePath,
   react: {},
   'react/jsx-runtime': {},
   '@deepseek-ai/dsh-client-ui-primitives': {},
+  '@deepseek-ai/dsh-client-ui-primitives/client': {},
   '@deepseek-ai/dsh-client-store': {},
 }).ThemeRuntime
 

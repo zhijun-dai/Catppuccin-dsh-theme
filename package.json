@@ -1,6 +1,6 @@
 {
   "name": "dsh-catppuccin",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "🐱 Soothing pastel theme for DeepSeek Harness: the four Catppuccin flavors (Latte, Frappé, Macchiato, Mocha) registered into the built-in theme runtime",
   "license": "MIT",
   "author": "zhijun-dai",
@@ -56,8 +56,8 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "generate": "node scripts/gen-themes.mjs",
-    "test": "node tests/client.test.mjs",
+    "generate": "node scripts/gen-themes.mjs && node scripts/gen-tui-themes.mjs",
+    "test": "node --test tests/*.test.mjs",
     "prepublishOnly": "npm run generate && npm test"
   }
 }

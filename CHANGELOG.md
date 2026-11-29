@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.7
+
+- Precompose TUI translucent backgrounds into opaque colors so terminal renderers
+  cannot discard alpha and turn diff rows into bright blocks (#4).
+- Preserve red/green diff word foregrounds and reject alpha in generated TUI files.
+- Generate TUI themes before publishing and test dark diff readability.
+- Extend ThemeRuntime CI to DSH 0.2.2-rc.5 and 0.2.3-alpha.3.
+
 ## 0.2.6
 
 - Respect explicit Light, Dark, and System choices in the built-in Appearance
